@@ -1,0 +1,1192 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>비밀의 선물 사다리타기 EXTREME</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --neon-cyan: #00f2fe;
+            --neon-pink: #ff007f;
+            --neon-gold: #ffd700;
+            --neon-emerald: #10b981;
+            --bg-dark: #070816;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 12% 18%, rgba(255, 0, 127, 0.2) 0%, transparent 40%),
+                radial-gradient(circle at 88% 12%, rgba(0, 242, 254, 0.16) 0%, transparent 42%),
+                radial-gradient(circle at 50% 88%, rgba(255, 215, 0, 0.12) 0%, transparent 45%);
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-display {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 반짝이는 타이틀 */
+        .title-glow {
+            background: linear-gradient(90deg, #ffd700, #fff4b8, #00f2fe, #ff2e93, #ffd700);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shine 4s linear infinite;
+            filter: drop-shadow(0 0 18px rgba(255, 215, 0, 0.35));
+        }
+
+        @keyframes shine {
+            to { background-position: 200% center; }
+        }
+
+        .glass-panel {
+            background: rgba(14, 16, 38, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        /* 참가자 버튼 */
+        .player-btn {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .player-btn:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.03);
+        }
+        .player-btn:active:not(:disabled) {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        /* 사다리 스크롤 뷰포트 (자동 추적 카메라 영역) */
+        #ladderViewport {
+            height: 64vh;
+            min-height: 440px;
+            max-height: 680px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            position: relative;
+            scroll-behavior: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 242, 254, 0.45) rgba(15, 23, 42, 0.6);
+        }
+        #ladderViewport::-webkit-scrollbar {
+            width: 8px;
+        }
+        #ladderViewport::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 999px;
+        }
+        #ladderViewport::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #00f2fe, #ff007f);
+            border-radius: 999px;
+        }
+
+        /* 역주행 워프 시 화면 흔들림 */
+        .screen-shake {
+            animation: shake 0.42s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-3px, -2px, 0); }
+            20%, 80% { transform: translate3d(4px, 3px, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 2px, 0); }
+            40%, 60% { transform: translate3d(6px, -3px, 0); }
+        }
+
+        /* 역주행 플로팅 알림 */
+        #jumpToast {
+            position: fixed;
+            top: 42%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.5);
+            z-index: 55;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #jumpToast.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.08);
+        }
+
+        /* 모달 등장 */
+        .modal-bounce {
+            animation: modalPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes modalPop {
+            0% { transform: scale(0.5) translateY(40px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .winner-name-glow {
+            text-shadow:
+                0 0 12px rgba(255, 215, 0, 0.9),
+                0 0 28px rgba(255, 0, 127, 0.8),
+                0 0 48px rgba(0, 242, 254, 0.6);
+            animation: pulseGlow 1.5s ease-in-out infinite alternate;
+        }
+        @keyframes pulseGlow {
+            from { transform: scale(1); filter: brightness(1); }
+            to { transform: scale(1.06); filter: brightness(1.25); }
+        }
+
+        #fireworksCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        .stars-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background-image:
+                radial-gradient(1.5px 1.5px at 20px 30px, rgba(255,255,255,0.6), transparent),
+                radial-gradient(1.5px 1.5px at 140px 90px, rgba(255,215,0,0.5), transparent),
+                radial-gradient(1px 1px at 80px 160px, rgba(0,242,254,0.6), transparent),
+                radial-gradient(2px 2px at 220px 120px, rgba(255,0,127,0.45), transparent);
+            background-repeat: repeat;
+            background-size: 260px 220px;
+            opacity: 0.42;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-start py-4 sm:py-6 px-2.5 sm:px-6 relative">
+    <!-- 배경 별빛 -->
+    <div class="stars-bg"></div>
+
+    <!-- 전체 화면 폭죽 캔버스 -->
+    <canvas id="fireworksCanvas"></canvas>
+
+    <!-- 역주행 플로팅 알림 -->
+    <div id="jumpToast" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-cyan-500 border-2 border-yellow-300 shadow-[0_0_40px_rgba(255,0,127,0.85)] text-white font-display text-2xl sm:text-3xl tracking-wide text-center whitespace-nowrap">
+        어?! 위로 역주행!! ▲▲
+    </div>
+
+    <!-- 메인 컨테이너 -->
+    <div class="w-full max-w-4xl relative z-10 flex flex-col gap-3.5 sm:gap-4">
+
+        <!-- 헤더 -->
+        <header class="text-center flex flex-col items-center gap-1.5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-pink-400/40 text-pink-200 text-xs sm:text-sm font-bold tracking-wide shadow-lg">
+                <span>⚡ 3배 초대형 EXTREME</span>
+                <span>·</span>
+                <span>▲▲ 역주행 워프 탑재</span>
+                <span>·</span>
+                <span>본인 0% 보장</span>
+            </div>
+            <h1 class="font-display text-3xl sm:text-5xl tracking-wide title-glow">
+                비밀의 선물 사다리타기 EXTREME
+            </h1>
+        </header>
+
+        <!-- 상단 고정(Sticky) 컨트롤 & 실시간 현황 바 -->
+        <div class="glass-panel rounded-2xl p-3 flex flex-col gap-2.5 sticky top-2 z-30">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="revealAllBtn" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-bold text-xs sm:text-sm shadow-lg border border-white/20 flex items-center gap-1.5 transition active:scale-95">
+                    <span>⚡</span><span>전체 결과 한 번에 보기</span>
+                </button>
+                <button id="resetBtn" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg border border-yellow-200/40 flex items-center gap-1.5 transition active:scale-95">
+                    <span>🔄</span><span>새로운 사다리 만들기</span>
+                </button>
+                <button id="soundToggleBtn" class="px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-cyan-300 font-bold text-xs sm:text-sm border border-cyan-400/30 shadow-lg flex items-center gap-1.5 transition active:scale-95">
+                    <span id="soundIcon">🔊</span><span id="soundText">사운드 ON</span>
+                </button>
+            </div>
+
+            <!-- 실시간 매칭 보드 (간단 요약형) -->
+            <div id="statusBoard" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- 진행 상태 안내 배너 -->
+        <div id="statusBanner" class="text-center py-2 px-4 rounded-xl bg-white/5 border border-white/10 text-cyan-200 text-xs sm:text-sm font-semibold">
+            👆 위쪽의 참가자 이름을 눌러 3배 초대형 & 역주행 사다리를 타보세요! (대기 중에는 아래로 스크롤 가능)
+        </div>
+
+        <!-- 사다리 메인 게임 보드 -->
+        <main id="gameBoard" class="glass-panel rounded-3xl p-3 sm:p-5 flex flex-col gap-2.5">
+            <!-- 상단: 참가자 버튼 -->
+            <div id="topPlayers" class="grid grid-cols-4 gap-2 sm:gap-4 px-1 sm:px-3"></div>
+
+            <!-- 중앙: 3배 길이 사다리 자동 추적 뷰포트 -->
+            <div id="ladderViewport" class="rounded-2xl bg-slate-950/75 border border-white/10 shadow-inner">
+                <div id="ladderInner" class="relative w-full" style="height: 2400px;">
+                    <canvas id="ladderCanvas" class="w-full h-full block"></canvas>
+                    <!-- 하단 도착 지점 (캔버스 바로 아래, 스크롤 끝에서 보임) -->
+                    <div id="bottomResults" class="grid grid-cols-4 gap-2 sm:gap-4 px-1 sm:px-3 absolute bottom-3 left-0 right-0 z-10"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 범례 -->
+        <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-300 pb-4">
+            <span class="flex items-center gap-1.5">
+                <span class="inline-block w-3 h-3 rounded-full bg-gradient-to-r from-pink-500 to-cyan-400"></span>
+                <span>일반 가로 다리 (38층 초대형)</span>
+            </span>
+            <span class="flex items-center gap-1.5">
+                <span class="inline-block text-fuchsia-400 font-black">▲▲</span>
+                <span>역주행 상승 워프 (1회 발동 후 소멸)</span>
+            </span>
+        </div>
+    </div>
+
+    <!-- 당첨 결과 모달 -->
+    <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+        <div class="modal-bounce relative w-full max-w-md rounded-3xl p-[3px] bg-gradient-to-br from-yellow-300 via-pink-500 to-cyan-400 shadow-[0_0_60px_rgba(255,0,127,0.45)]">
+            <div class="bg-[#0d0f29] rounded-[21px] p-6 sm:p-8 text-center flex flex-col items-center gap-5">
+                <div class="text-5xl sm:text-6xl animate-bounce">🎁</div>
+                <div class="flex flex-col gap-1.5">
+                    <p id="modalGiver" class="text-cyan-300 font-bold text-base sm:text-lg"></p>
+                    <p class="text-white text-lg sm:text-xl font-semibold">당신은</p>
+                    <div class="my-1 py-3 px-6 rounded-2xl bg-white/5 border border-yellow-400/30">
+                        <span id="modalReceiver" class="font-display text-4xl sm:text-5xl text-yellow-300 winner-name-glow inline-block"></span>
+                    </div>
+                    <p class="text-white text-xl sm:text-2xl font-extrabold leading-snug">
+                        의 선물을 사야합니다!!!
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-pink-300 bg-pink-500/10 border border-pink-400/30 px-3 py-1.5 rounded-full">
+                    <span>🤫</span>
+                    <span>선물 교환식 전까지 비밀을 지켜주세요!</span>
+                </div>
+                <button id="closeModalBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-400 hover:from-yellow-300 hover:to-orange-300 text-slate-950 font-black text-lg shadow-lg transition active:scale-95">
+                    확인했어요! 🎉
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. 상수 및 상태
+        ========================================================= */
+        const PLAYERS = ['성경', '유진', '재원', '유빈'];
+        const NUM_PLAYERS = PLAYERS.length;
+        const LADDER_LOGICAL_HEIGHT = 2400; // 기존 대비 약 3배 길이!
+        const LADDER_BOTTOM_PAD = 110;      // 하단 결과 박스 여백
+
+        const PLAYER_COLORS = [
+            { main: '#00f2fe', glow: 'rgba(0, 242, 254, 0.9)', btnBg: 'from-cyan-500 to-blue-600', border: 'border-cyan-300/60', text: 'text-cyan-300' },
+            { main: '#ff2e93', glow: 'rgba(255, 46, 147, 0.9)', btnBg: 'from-pink-500 to-rose-600', border: 'border-pink-300/60', text: 'text-pink-300' },
+            { main: '#ffd700', glow: 'rgba(255, 215, 0, 0.9)', btnBg: 'from-amber-400 to-orange-500', border: 'border-yellow-200/70', text: 'text-yellow-300' },
+            { main: '#b84dff', glow: 'rgba(184, 77, 255, 0.9)', btnBg: 'from-purple-500 to-indigo-600', border: 'border-purple-300/60', text: 'text-purple-300' }
+        ];
+
+        const JUMP_MESSAGES = [
+            '어?! 위로 역주행!! ▲▲',
+            '상승 기류 탑승!! ▲▲',
+            '잠깐! 다시 위로!! ▲▲',
+            '역주행 워프 발동!! ▲▲'
+        ];
+
+        let rungs = [];          // { col: 0..2, y: 0..1 }
+        let upWarps = [];        // { id, fromCol, fromY, toCol, toY } (역주행 상승 워프)
+        let bottomNames = [];
+        let mapping = [];        // mapping[startCol] = endCol
+        let revealed = [false, false, false, false];
+        let completedPaths = []; // { playerIdx, points }
+        let isAnimating = false;
+        let soundEnabled = true;
+
+        // DOM 요소
+        const ladderViewport = document.getElementById('ladderViewport');
+        const ladderInner = document.getElementById('ladderInner');
+        const ladderCanvas = document.getElementById('ladderCanvas');
+        const ladderCtx = ladderCanvas.getContext('2d');
+        const fireworksCanvas = document.getElementById('fireworksCanvas');
+        const fwCtx = fireworksCanvas.getContext('2d');
+
+        const gameBoard = document.getElementById('gameBoard');
+        const topPlayersEl = document.getElementById('topPlayers');
+        const bottomResultsEl = document.getElementById('bottomResults');
+        const statusBoardEl = document.getElementById('statusBoard');
+        const statusBannerEl = document.getElementById('statusBanner');
+        const jumpToastEl = document.getElementById('jumpToast');
+
+        const resultModal = document.getElementById('resultModal');
+        const modalGiverEl = document.getElementById('modalGiver');
+        const modalReceiverEl = document.getElementById('modalReceiver');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+
+        const revealAllBtn = document.getElementById('revealAllBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIcon = document.getElementById('soundIcon');
+        const soundText = document.getElementById('soundText');
+
+        /* =========================================================
+           2. Web Audio API 효과음 엔진
+        ========================================================= */
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!soundEnabled) return null;
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playStepSound(progress = 0) {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            try {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(240 + progress * 300, ctx.currentTime);
+                gain.gain.setValueAtTime(0.045, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.065);
+            } catch (e) {}
+        }
+
+        function playTurnSound() {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            try {
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(840, now + 0.08);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(now + 0.11);
+            } catch (e) {}
+        }
+
+        // 역주행 상승 워프 "휘이이잉~ 뽀잉!" 효과음
+        function playUpWarpSound() {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            try {
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.exponentialRampToValueAtTime(980, now + 0.35);
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(now + 0.42);
+            } catch (e) {}
+        }
+
+        function playFanfareSound() {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            try {
+                const now = ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.12, d: 0.14 },
+                    { f: 783.99, t: 0.24, d: 0.14 },
+                    { f: 1046.50, t: 0.36, d: 0.55 }
+                ];
+                notes.forEach(n => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.001, now + n.t);
+                    gain.gain.linearRampToValueAtTime(0.18, now + n.t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            } catch (e) {}
+        }
+
+        function playFireworkPop() {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            try {
+                const now = ctx.currentTime;
+                const bufferSize = ctx.sampleRate * 0.18;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.04));
+                }
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(600 + Math.random() * 600, now);
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                noise.start(now);
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           3. 초대형 38층 사다리 & 역주행 워프 생성 + 완전 순열 검증
+        ========================================================= */
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function generateDenseRungs() {
+            const levels = 38; // 3배 길이에 맞춘 38층 초대형 사다리!
+            const list = [];
+            const minY = 0.03;
+            const maxY = 0.94;
+            const step = (maxY - minY) / (levels - 1);
+
+            for (let r = 0; r < levels; r++) {
+                const baseY = minY + r * step;
+                let prevAdded = false;
+                for (let col = 0; col < NUM_PLAYERS - 1; col++) {
+                    if (prevAdded) {
+                        prevAdded = false;
+                        continue;
+                    }
+                    if (Math.random() < 0.62) {
+                        const jitter = (Math.random() - 0.5) * step * 0.22;
+                        list.push({
+                            col,
+                            y: Math.max(0.025, Math.min(0.945, baseY + jitter))
+                        });
+                        prevAdded = true;
+                    }
+                }
+            }
+            list.sort((a, b) => a.y - b.y);
+            return list;
+        }
+
+        // 역주행(상승 워프) 노드 6개 생성 (항상 위쪽 좌표로 점프)
+        function generateUpWarps() {
+            const warps = [];
+            const count = 6;
+            const zones = [0.22, 0.34, 0.48, 0.61, 0.74, 0.85];
+
+            for (let i = 0; i < count; i++) {
+                const fromY = zones[i] + (Math.random() - 0.5) * 0.04;
+                const jumpUp = 0.11 + Math.random() * 0.09; // 11%~20% 높이만큼 위로 점프!
+                const toY = Math.max(0.05, fromY - jumpUp);
+                const fromCol = Math.floor(Math.random() * NUM_PLAYERS);
+                // 같은 열 또는 옆 열로 워프
+                const shift = [-1, 0, 1][Math.floor(Math.random() * 3)];
+                const toCol = Math.max(0, Math.min(NUM_PLAYERS - 1, fromCol + shift));
+
+                warps.push({ id: i, fromCol, fromY, toCol, toY });
+            }
+            return warps;
+        }
+
+        // 경로 시뮬레이션 (역주행 워프는 참가자 1명당 각 워프 최대 1회만 발동 -> 무한루프 완벽 방지)
+        function tracePath(startCol, ladderRungs, ladderWarps) {
+            const points = [{ col: startCol, y: 0 }];
+            const usedWarps = new Set();
+            let curCol = startCol;
+            let curY = 0;
+            let safety = 0;
+
+            while (safety < 150) {
+                safety++;
+
+                // 현재 위치보다 아래에 있는 가장 가까운 가로줄 탐색
+                let nextRung = null;
+                let nextRungCol = curCol;
+                for (let i = 0; i < ladderRungs.length; i++) {
+                    const r = ladderRungs[i];
+                    if (r.y <= curY + 0.0005) continue;
+                    if (r.col === curCol) {
+                        nextRung = r;
+                        nextRungCol = curCol + 1;
+                        break;
+                    } else if (r.col === curCol - 1) {
+                        nextRung = r;
+                        nextRungCol = curCol - 1;
+                        break;
+                    }
+                }
+
+                // 현재 위치보다 아래에 있는 가장 가까운 미사용 역주행 워프 탐색
+                let nextWarp = null;
+                for (let i = 0; i < ladderWarps.length; i++) {
+                    const w = ladderWarps[i];
+                    if (usedWarps.has(w.id)) continue;
+                    if (w.fromCol === curCol && w.fromY > curY + 0.002) {
+                        if (!nextWarp || w.fromY < nextWarp.fromY) {
+                            nextWarp = w;
+                        }
+                    }
+                }
+
+                // 둘 다 없으면 바닥까지 직진 후 종료
+                if (!nextRung && !nextWarp) {
+                    points.push({ col: curCol, y: 1 });
+                    break;
+                }
+
+                // 워프가 더 먼저 나오면 역주행 발동!
+                if (nextWarp && (!nextRung || nextWarp.fromY < nextRung.y)) {
+                    points.push({ col: curCol, y: nextWarp.fromY });
+                    usedWarps.add(nextWarp.id);
+                    points.push({ col: nextWarp.toCol, y: nextWarp.toY, isUpWarp: true });
+                    curCol = nextWarp.toCol;
+                    curY = nextWarp.toY;
+                } else {
+                    // 가로줄 통과
+                    points.push({ col: curCol, y: nextRung.y });
+                    curCol = nextRungCol;
+                    points.push({ col: curCol, y: nextRung.y, isTurn: true });
+                    curY = nextRung.y;
+                }
+            }
+
+            return { points, endCol: curCol };
+        }
+
+        // 완전 순열(본인 매칭 금지) 검증 후 사다리 확정
+        function generateValidLadder() {
+            let valid = false;
+            let candRungs = [];
+            let candWarps = [];
+            let candBottom = [];
+            let candMapping = [];
+            let attempts = 0;
+
+            while (!valid && attempts < 250) {
+                attempts++;
+                candRungs = generateDenseRungs();
+                candWarps = generateUpWarps();
+                candMapping = [];
+
+                for (let s = 0; s < NUM_PLAYERS; s++) {
+                    candMapping[s] = tracePath(s, candRungs, candWarps).endCol;
+                }
+
+                for (let tryShuffle = 0; tryShuffle < 50; tryShuffle++) {
+                    const shuffled = shuffle(PLAYERS);
+                    let ok = true;
+                    for (let s = 0; s < NUM_PLAYERS; s++) {
+                        if (shuffled[candMapping[s]] === PLAYERS[s]) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok) {
+                        candBottom = shuffled;
+                        valid = true;
+                        break;
+                    }
+                }
+            }
+
+            rungs = candRungs;
+            upWarps = candWarps;
+            bottomNames = candBottom;
+            mapping = candMapping;
+            revealed = [false, false, false, false];
+            completedPaths = [];
+            isAnimating = false;
+        }
+
+        /* =========================================================
+           4. 캔버스 렌더링 (초대형 사다리 + 역주행 워프 시각 효과)
+        ========================================================= */
+        let canvasW = 0;
+        let canvasH = LADDER_LOGICAL_HEIGHT;
+
+        function resizeLadderCanvas() {
+            const rect = ladderInner.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvasW = rect.width;
+            canvasH = LADDER_LOGICAL_HEIGHT;
+            ladderCanvas.width = Math.max(1, Math.floor(canvasW * dpr));
+            ladderCanvas.height = Math.max(1, Math.floor(canvasH * dpr));
+            ladderCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawLadderScene();
+        }
+
+        function getColX(col) {
+            const paddingX = window.innerWidth < 640 ? 4 : 12;
+            const usableW = canvasW - paddingX * 2;
+            const cellW = usableW / NUM_PLAYERS;
+            return paddingX + cellW * col + cellW / 2;
+        }
+
+        function getRowY(normY) {
+            const usableH = canvasH - LADDER_BOTTOM_PAD;
+            return 16 + normY * usableH;
+        }
+
+        function drawLadderScene(activeAnim = null) {
+            ladderCtx.clearRect(0, 0, canvasW, canvasH);
+            ladderCtx.lineCap = 'round';
+            ladderCtx.lineJoin = 'round';
+
+            // 1) 수직 기둥
+            for (let c = 0; c < NUM_PLAYERS; c++) {
+                const x = getColX(c);
+                const grad = ladderCtx.createLinearGradient(x, 0, x, canvasH - LADDER_BOTTOM_PAD);
+                grad.addColorStop(0, 'rgba(0,242,254,0.38)');
+                grad.addColorStop(0.5, 'rgba(255,255,255,0.25)');
+                grad.addColorStop(1, 'rgba(255,215,0,0.42)');
+
+                ladderCtx.beginPath();
+                ladderCtx.strokeStyle = grad;
+                ladderCtx.lineWidth = 6;
+                ladderCtx.moveTo(x, getRowY(0));
+                ladderCtx.lineTo(x, getRowY(1));
+                ladderCtx.stroke();
+            }
+
+            // 2) 가로줄(38층)
+            rungs.forEach(rung => {
+                const x1 = getColX(rung.col);
+                const x2 = getColX(rung.col + 1);
+                const y = getRowY(rung.y);
+
+                ladderCtx.beginPath();
+                ladderCtx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+                ladderCtx.lineWidth = 4.5;
+                ladderCtx.moveTo(x1, y);
+                ladderCtx.lineTo(x2, y);
+                ladderCtx.stroke();
+
+                ladderCtx.fillStyle = 'rgba(0, 242, 254, 0.7)';
+                ladderCtx.beginPath();
+                ladderCtx.arc(x1, y, 3, 0, Math.PI * 2);
+                ladderCtx.arc(x2, y, 3, 0, Math.PI * 2);
+                ladderCtx.fill();
+            });
+
+            // 3) 역주행 상승 워프 노드 & 점선 아치
+            upWarps.forEach(w => {
+                const fx = getColX(w.fromCol);
+                const fy = getRowY(w.fromY);
+                const tx = getColX(w.toCol);
+                const ty = getRowY(w.toY);
+
+                // 연결 점선 (아래 -> 위)
+                ladderCtx.save();
+                ladderCtx.setLineDash([7, 7]);
+                ladderCtx.strokeStyle = 'rgba(255, 0, 127, 0.48)';
+                ladderCtx.lineWidth = 3;
+                ladderCtx.beginPath();
+                ladderCtx.moveTo(fx, fy);
+                ladderCtx.lineTo(tx, ty);
+                ladderCtx.stroke();
+                ladderCtx.restore();
+
+                // 출발지(▲▲ 트램펄린/워프 링)
+                ladderCtx.save();
+                ladderCtx.fillStyle = '#2d0626';
+                ladderCtx.strokeStyle = '#ff007f';
+                ladderCtx.shadowColor = '#ff007f';
+                ladderCtx.shadowBlur = 14;
+                ladderCtx.lineWidth = 3;
+                ladderCtx.beginPath();
+                ladderCtx.arc(fx, fy, 13, 0, Math.PI * 2);
+                ladderCtx.fill();
+                ladderCtx.stroke();
+
+                ladderCtx.fillStyle = '#ffd700';
+                ladderCtx.font = 'bold 12px sans-serif';
+                ladderCtx.textAlign = 'center';
+                ladderCtx.textBaseline = 'middle';
+                ladderCtx.fillText('▲▲', fx, fy);
+                ladderCtx.restore();
+
+                // 도착지(상단 착지 링)
+                ladderCtx.save();
+                ladderCtx.strokeStyle = '#00f2fe';
+                ladderCtx.lineWidth = 2.5;
+                ladderCtx.beginPath();
+                ladderCtx.arc(tx, ty, 7, 0, Math.PI * 2);
+                ladderCtx.stroke();
+                ladderCtx.restore();
+            });
+
+            // 4) 완료된 경로들
+            completedPaths.forEach(cp => {
+                const color = PLAYER_COLORS[cp.playerIdx];
+                drawPathPolyline(cp.points, color.main, color.glow, 4, 0.5);
+            });
+
+            // 5) 현재 애니메이션 경로 & 선두 오브
+            if (activeAnim) {
+                const color = PLAYER_COLORS[activeAnim.playerIdx];
+                drawPathPolyline(activeAnim.drawnPoints, color.main, color.glow, 7, 1.0);
+
+                activeAnim.particles.forEach(p => {
+                    ladderCtx.save();
+                    ladderCtx.globalAlpha = p.alpha;
+                    ladderCtx.fillStyle = p.color;
+                    ladderCtx.shadowColor = color.main;
+                    ladderCtx.shadowBlur = 12;
+                    ladderCtx.beginPath();
+                    ladderCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ladderCtx.fill();
+                    ladderCtx.restore();
+                });
+
+                const head = activeAnim.head;
+                ladderCtx.save();
+                ladderCtx.fillStyle = '#ffffff';
+                ladderCtx.shadowColor = activeAnim.isJumping ? '#ff007f' : color.main;
+                ladderCtx.shadowBlur = activeAnim.isJumping ? 30 : 22;
+                ladderCtx.beginPath();
+                ladderCtx.arc(head.x, head.y, activeAnim.isJumping ? 13 : 10, 0, Math.PI * 2);
+                ladderCtx.fill();
+                ladderCtx.restore();
+            }
+        }
+
+        function drawPathPolyline(points, strokeColor, glowColor, width, alpha) {
+            if (points.length < 2) return;
+            ladderCtx.save();
+            ladderCtx.globalAlpha = alpha;
+            ladderCtx.strokeStyle = strokeColor;
+            ladderCtx.lineWidth = width;
+            ladderCtx.shadowColor = glowColor;
+            ladderCtx.shadowBlur = alpha >= 1 ? 16 : 6;
+            ladderCtx.beginPath();
+            ladderCtx.moveTo(getColX(points[0].col), getRowY(points[0].y));
+            for (let i = 1; i < points.length; i++) {
+                ladderCtx.lineTo(getColX(points[i].col), getRowY(points[i].y));
+            }
+            ladderCtx.stroke();
+            ladderCtx.restore();
+        }
+
+        /* =========================================================
+           5. UI 렌더링
+        ========================================================= */
+        function renderUI() {
+            // 상단 버튼
+            topPlayersEl.innerHTML = '';
+            PLAYERS.forEach((name, idx) => {
+                const theme = PLAYER_COLORS[idx];
+                const isDone = revealed[idx];
+                const btn = document.createElement('button');
+                btn.className = `player-btn w-full py-2.5 sm:py-3 px-1.5 rounded-2xl font-display text-lg sm:text-2xl border-2 ${theme.border} ${
+                    isDone
+                        ? 'bg-slate-800/70 text-slate-400 opacity-75 cursor-default border-slate-600/50'
+                        : `bg-gradient-to-br ${theme.btnBg} text-white shadow-lg cursor-pointer`
+                }`;
+                btn.disabled = isDone || isAnimating;
+                btn.innerHTML = `
+                    <div class="flex flex-col items-center leading-tight">
+                        <span>${name}</span>
+                        <span class="text-[10px] sm:text-xs font-sans font-bold mt-0.5 ${isDone ? 'text-emerald-400' : 'text-white/90'}">
+                            ${isDone ? '완료 ✓' : '출발!'}
+                        </span>
+                    </div>
+                `;
+                btn.addEventListener('click', () => startLadderForPlayer(idx));
+                topPlayersEl.appendChild(btn);
+            });
+
+            // 하단 결과 박스
+            bottomResultsEl.innerHTML = '';
+            for (let col = 0; col < NUM_PLAYERS; col++) {
+                const giverIdx = mapping.findIndex(endCol => endCol === col);
+                const isColRevealed = giverIdx !== -1 && revealed[giverIdx];
+                const theme = isColRevealed ? PLAYER_COLORS[giverIdx] : null;
+                const box = document.createElement('div');
+                box.className = `w-full py-2.5 sm:py-3.5 px-1.5 rounded-2xl text-center border-2 flex flex-col items-center justify-center min-h-[68px] sm:min-h-[80px] ${
+                    isColRevealed
+                        ? `bg-slate-900/95 ${theme.border} shadow-lg`
+                        : 'bg-slate-900/75 border-white/15 text-slate-400'
+                }`;
+                box.innerHTML = isColRevealed
+                    ? `<span class="text-[10px] sm:text-xs font-bold ${theme.text}">${PLAYERS[giverIdx]} →</span>
+                       <span class="font-display text-lg sm:text-2xl text-yellow-300 mt-0.5">${bottomNames[col]}</span>`
+                    : `<span class="text-xl">🎁</span>
+                       <span class="font-display text-sm text-slate-400">???</span>`;
+                bottomResultsEl.appendChild(box);
+            }
+
+            // 상단 현황 보드
+            statusBoardEl.innerHTML = '';
+            PLAYERS.forEach((name, idx) => {
+                const isDone = revealed[idx];
+                const theme = PLAYER_COLORS[idx];
+                const card = document.createElement('div');
+                card.className = `rounded-xl px-2.5 py-1.5 border flex items-center justify-between text-xs sm:text-sm ${
+                    isDone ? 'bg-slate-800/90 border-yellow-400/40' : 'bg-slate-900/50 border-white/10 opacity-75'
+                }`;
+                card.innerHTML = `
+                    <span class="font-bold ${theme.text}">${name}</span>
+                    <span class="text-slate-400 text-[11px]">→</span>
+                    <span class="font-display text-sm sm:text-base ${isDone ? 'text-yellow-300' : 'text-slate-500'}">${isDone ? bottomNames[mapping[idx]] : '???'}</span>
+                `;
+                statusBoardEl.appendChild(card);
+            });
+        }
+
+        /* =========================================================
+           6. 역주행 효과 & 자동 추적 카메라 애니메이션
+        ========================================================= */
+        let toastTimer = null;
+        function triggerJumpEffect() {
+            // 화면 흔들림
+            gameBoard.classList.remove('screen-shake');
+            void gameBoard.offsetWidth;
+            gameBoard.classList.add('screen-shake');
+
+            // 플로팅 알림
+            jumpToastEl.textContent = JUMP_MESSAGES[Math.floor(Math.random() * JUMP_MESSAGES.length)];
+            jumpToastEl.classList.add('show');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => jumpToastEl.classList.remove('show'), 950);
+
+            playUpWarpSound();
+        }
+
+        function startLadderForPlayer(playerIdx) {
+            if (isAnimating || revealed[playerIdx]) return;
+            ensureAudio();
+            isAnimating = true;
+            renderUI();
+
+            const playerName = PLAYERS[playerIdx];
+            const theme = PLAYER_COLORS[playerIdx];
+            statusBannerEl.innerHTML = `🔥 <b>${playerName}</b>님이 초대형 사다리를 질주 중! 역주행 워프를 조심하세요!`;
+
+            const { points, endCol } = tracePath(playerIdx, rungs, upWarps);
+
+            // 세그먼트 계산
+            const segments = [];
+            let totalLen = 0;
+            for (let i = 0; i < points.length - 1; i++) {
+                const x1 = getColX(points[i].col);
+                const y1 = getRowY(points[i].y);
+                const x2 = getColX(points[i + 1].col);
+                const y2 = getRowY(points[i + 1].y);
+                const len = Math.hypot(x2 - x1, y2 - y1);
+                segments.push({
+                    p1: points[i],
+                    p2: points[i + 1],
+                    len,
+                    startDist: totalLen,
+                    isHorizontal: points[i].y === points[i + 1].y,
+                    isUpWarp: Boolean(points[i + 1].isUpWarp)
+                });
+                totalLen += len;
+            }
+
+            // 출발 전 뷰포트를 맨 위로
+            ladderViewport.scrollTop = 0;
+
+            let curDist = 0;
+            let lastTriggeredSeg = -1;
+            let lastStepTime = 0;
+            const particles = [];
+
+            function step(timestamp) {
+                const progress = Math.min(1, curDist / totalLen);
+
+                // 현재 세그먼트 확인 (역주행 점프 중이면 더 빠른 로켓 속도!)
+                let curSeg = segments[0];
+                for (let i = 0; i < segments.length; i++) {
+                    if (curDist >= segments[i].startDist) curSeg = segments[i];
+                }
+
+                let speed = 640; // 기본 쾌속 주행
+                if (curSeg && curSeg.isUpWarp) {
+                    speed = 920; // 역주행 로켓 발사!
+                } else if (progress > 0.88) {
+                    // 막판 도착 직전 슬로우모션!
+                    speed = Math.max(170, 640 * (1 - (progress - 0.88) / 0.14));
+                }
+
+                curDist += speed * (1 / 60);
+
+                const drawnPoints = [points[0]];
+                let headX = getColX(points[0].col);
+                let headY = getRowY(points[0].y);
+                let isJumping = false;
+
+                for (let i = 0; i < segments.length; i++) {
+                    const seg = segments[i];
+                    if (curDist >= seg.startDist + seg.len) {
+                        drawnPoints.push(seg.p2);
+                        headX = getColX(seg.p2.col);
+                        headY = getRowY(seg.p2.y);
+
+                        if (seg.isHorizontal && i > lastTriggeredSeg) {
+                            lastTriggeredSeg = i;
+                            playTurnSound();
+                        }
+                    } else {
+                        if (seg.isUpWarp && i > lastTriggeredSeg) {
+                            lastTriggeredSeg = i;
+                            triggerJumpEffect();
+                        }
+                        isJumping = seg.isUpWarp;
+                        const t = Math.max(0, (curDist - seg.startDist) / seg.len);
+                        const ci = seg.p1.col + (seg.p2.col - seg.p1.col) * t;
+                        const yi = seg.p1.y + (seg.p2.y - seg.p1.y) * t;
+                        drawnPoints.push({ col: ci, y: yi });
+                        headX = getColX(ci);
+                        headY = getRowY(yi);
+                        break;
+                    }
+                }
+
+                // 시네마틱 자동 추적 카메라 (러너를 뷰포트 중앙에 부드럽게 유지)
+                const targetScroll = headY - ladderViewport.clientHeight * 0.48;
+                ladderViewport.scrollTop += (targetScroll - ladderViewport.scrollTop) * 0.16;
+
+                if (timestamp - lastStepTime > 95 && !isJumping) {
+                    lastStepTime = timestamp;
+                    playStepSound(progress);
+                }
+
+                // 꼬리 파티클
+                for (let k = 0; k < (isJumping ? 5 : 2); k++) {
+                    particles.push({
+                        x: headX + (Math.random() - 0.5) * 10,
+                        y: headY + (Math.random() - 0.5) * 10,
+                        vx: (Math.random() - 0.5) * (isJumping ? 3.5 : 1.5),
+                        vy: (Math.random() - 0.5) * (isJumping ? 3.5 : 1.5),
+                        size: 2.5 + Math.random() * (isJumping ? 5 : 3.5),
+                        alpha: 0.95,
+                        color: isJumping ? '#ff007f' : (k === 0 ? '#ffffff' : theme.main)
+                    });
+                }
+
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha -= 0.04;
+                    p.size *= 0.95;
+                    if (p.alpha <= 0.02) particles.splice(i, 1);
+                }
+
+                drawLadderScene({
+                    playerIdx,
+                    drawnPoints,
+                    head: { x: headX, y: headY },
+                    particles,
+                    isJumping
+                });
+
+                if (curDist < totalLen) {
+                    requestAnimationFrame(step);
+                } else {
+                    completedPaths.push({ playerIdx, points });
+                    revealed[playerIdx] = true;
+                    isAnimating = false;
+                    drawLadderScene();
+                    renderUI();
+
+                    const receiverName = bottomNames[endCol];
+                    statusBannerEl.innerHTML = `✨ <b>${playerName}</b>님 → <b>${receiverName}</b>님 당첨!`;
+                    showWinnerModal(playerName, receiverName);
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        /* =========================================================
+           7. 당첨 모달 & 폭죽 애니메이션
+        ========================================================= */
+        function showWinnerModal(giver, receiver) {
+            modalGiverEl.textContent = `${giver}님의 비밀 미션!`;
+            modalReceiverEl.textContent = `'${receiver}'`;
+            resultModal.classList.remove('hidden');
+            resultModal.classList.add('flex');
+            playFanfareSound();
+            launchFireworksShow(3200);
+        }
+
+        function closeWinnerModal() {
+            resultModal.classList.add('hidden');
+            resultModal.classList.remove('flex');
+        }
+
+        let fwParticles = [];
+        let fwActive = false;
+        let fwTimer = null;
+
+        function resizeFireworksCanvas() {
+            fireworksCanvas.width = window.innerWidth;
+            fireworksCanvas.height = window.innerHeight;
+        }
+
+        function createFireworkBurst(x, y) {
+            const colors = ['#ffd700', '#ff007f', '#00f2fe', '#a855f7', '#ffffff', '#ff9f1c'];
+            for (let i = 0; i < 48; i++) {
+                const angle = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.2;
+                const speed = 2.5 + Math.random() * 6.5;
+                fwParticles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    size: 2.5 + Math.random() * 3.5,
+                    alpha: 1,
+                    decay: 0.014 + Math.random() * 0.015,
+                    gravity: 0.085
+                });
+            }
+            playFireworkPop();
+        }
+
+        function launchFireworksShow(durationMs = 2800) {
+            const endTime = Date.now() + durationMs;
+            createFireworkBurst(window.innerWidth * 0.28, window.innerHeight * 0.28);
+            createFireworkBurst(window.innerWidth * 0.72, window.innerHeight * 0.25);
+
+            if (fwTimer) clearInterval(fwTimer);
+            fwTimer = setInterval(() => {
+                if (Date.now() > endTime) {
+                    clearInterval(fwTimer);
+                    fwTimer = null;
+                    return;
+                }
+                createFireworkBurst(
+                    window.innerWidth * (0.15 + Math.random() * 0.7),
+                    window.innerHeight * (0.15 + Math.random() * 0.45)
+                );
+            }, 420);
+
+            if (!fwActive) {
+                fwActive = true;
+                requestAnimationFrame(animateFireworks);
+            }
+        }
+
+        function animateFireworks() {
+            fwCtx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+            for (let i = fwParticles.length - 1; i >= 0; i--) {
+                const p = fwParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += p.gravity;
+                p.vx *= 0.985;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    fwParticles.splice(i, 1);
+                    continue;
+                }
+                fwCtx.save();
+                fwCtx.globalAlpha = p.alpha;
+                fwCtx.fillStyle = p.color;
+                fwCtx.shadowColor = p.color;
+                fwCtx.shadowBlur = 10;
+                fwCtx.beginPath();
+                fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                fwCtx.fill();
+                fwCtx.restore();
+            }
+            if (fwParticles.length > 0 || fwTimer !== null) {
+                requestAnimationFrame(animateFireworks);
+            } else {
+                fwActive = false;
+                fwCtx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+            }
+        }
+
+        /* =========================================================
+           8. 이벤트 연결 및 시작
+        ========================================================= */
+        closeModalBtn.addEventListener('click', closeWinnerModal);
+        resultModal.addEventListener('click', (e) => {
+            if (e.target === resultModal) closeWinnerModal();
+        });
+
+        revealAllBtn.addEventListener('click', () => {
+            if (isAnimating) return;
+            ensureAudio();
+            completedPaths = [];
+            for (let i = 0; i < NUM_PLAYERS; i++) {
+                revealed[i] = true;
+                completedPaths.push({
+                    playerIdx: i,
+                    points: tracePath(i, rungs, upWarps).points
+                });
+            }
+            drawLadderScene();
+            renderUI();
+            ladderViewport.scrollTop = ladderViewport.scrollHeight;
+            playFanfareSound();
+            launchFireworksShow(2400);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            if (isAnimating) return;
+            generateValidLadder();
+            drawLadderScene();
+            renderUI();
+            ladderViewport.scrollTop = 0;
+            statusBannerEl.innerHTML = '✨ 새로운 3배 초대형 & 역주행 사다리가 생성되었습니다! (본인 0% 검증 완료)';
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+            soundText.textContent = soundEnabled ? '사운드 ON' : '사운드 OFF';
+        });
+
+        window.addEventListener('resize', () => {
+            resizeLadderCanvas();
+            resizeFireworksCanvas();
+        });
+
+        window.onload = function () {
+            resizeFireworksCanvas();
+            generateValidLadder();
+            resizeLadderCanvas();
+            renderUI();
+        };
+    </script>
+</body>
+</html>
+```
